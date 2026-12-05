@@ -1,6 +1,6 @@
 {
   "name": "homebridge-cuktech-ha",
-  "version": "0.1.1",
+  "version": "1.0.0",
   "description": "CUKTECH 10 Ultra via existing Home Assistant BLE integration",
   "main": "index.js",
   "license": "MIT",
@@ -22,9 +22,18 @@
     "README.md",
     "CHANGELOG.md",
     "LICENSE",
-    "scripts/smoke.js"
+    "scripts/smoke.js",
+    "docs"
   ],
   "devDependencies": {
     "homebridge": "2.5.1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/thanhduy1706/homebridge-cuktech-10-ultra.git"
+  },
+  "homepage": "https://github.com/thanhduy1706/homebridge-cuktech-10-ultra#readme",
+  "bugs": {
+    "url": "https://github.com/thanhduy1706/homebridge-cuktech-10-ultra/issues"
   }
 }

@@ -1,45 +1,81 @@
-# homebridge-cuktech-ha — experimental v0.1.1
+<div align="center">
 
-Dynamic Homebridge platform for **CUKTECH 10 Ultra**, using the already running Home Assistant `cuktech_10u` integration. It opens **no Bluetooth connection**. Tested with Node 24.22.3, Homebridge **2.5.1**, and its real `@homebridge/hap-nodejs` **2.3.1** classes.
+# CUKTECH 10 Ultra for Homebridge
 
-## Unofficial project and disclaimer
+**Four ports. Familiar HomeKit controls. Your existing Home Assistant connection.**
 
-This is an independently developed, unofficial community project. It is not affiliated with, endorsed, sponsored, or supported by Xiaomi or CUKTECH. Product names and trademarks belong to their respective owners and are used only to describe compatibility; no rights to vendor logos or trademarks are granted.
+Bring the CUKTECH 10 Ultra into Homebridge through Home Assistant's local BLE integration.
 
-Provided **AS IS**, without warranty of any kind. Use at your own risk. To the maximum extent permitted by applicable law, the authors and contributors disclaim liability for damage, loss of data, device malfunction, charging interruptions, or other losses arising from use. This notice does not exclude liability that cannot legally be excluded. Do not rely on this software as a safety mechanism or bypass the charger’s hardware protections.
+[![Tests](https://github.com/thanhduy1706/homebridge-cuktech-10-ultra/actions/workflows/test.yml/badge.svg)](https://github.com/thanhduy1706/homebridge-cuktech-10-ultra/actions/workflows/test.yml)
+[![GitHub release](https://img.shields.io/github/v/release/thanhduy1706/homebridge-cuktech-10-ultra)](https://github.com/thanhduy1706/homebridge-cuktech-10-ultra/releases)
+[![Homebridge](https://img.shields.io/badge/Homebridge-HA%20adapter-8582D2?logo=homebridge&logoColor=white)](https://homebridge.io/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-This disclaimer does not grant rights to third-party source code or replace applicable upstream licenses and permissions.
+[![Install in Homebridge](https://img.shields.io/badge/Install_in_Homebridge-Manual_setup-8582D2?style=for-the-badge&logo=homebridge&logoColor=white)](#installation)
+[![Home Assistant companion](https://img.shields.io/badge/Home_Assistant-Companion_integration-18BCF2?style=for-the-badge&logo=homeassistant&logoColor=white)](https://github.com/thanhduy1706/cuktech-10u-hass#installation)
+
+[Features](#features) · [Requirements](#requirements) · [Installation](#installation) · [Configuration](#configuration) · [Troubleshooting](#troubleshooting)
+
+</div>
+
+> **Connection model:** charger → Home Assistant BLE integration → authenticated REST → Homebridge → HomeKit client. Home Assistant is required. This plugin does not sign in to Xiaomi, fetch device tokens, or open its own Bluetooth connection.
 
 ## Features
 
-* Four actual `Outlet` services: C1, C2, C3, USB-A. `On` reads the HA output control, **not** charging activity.
-* `OutletInUse` is true only when fresh HA per-port measured/estimated power exceeds `inUseWatts` (default 0.1 W). Fresh zero stays zero; missing/stale/invalid values produce No Response rather than fabricated zero or false. It does not identify an attached device.
-* USB-A low-current switch; four mutually exclusive charging-scene switches: `AI Smart`, `Digital Ecosystem`, `Ultra-fast Single Charging`, `Balanced Output`. Turning an inactive scene off is a no-op; turning the active one off is rejected. Turn the desired scene on instead. External HA changes are authoritative.
-* Read-only Eve-compatible custom power (W), current (A), voltage (V) characteristics on each outlet. Total output power is attached to the low-current controller service. Existing HA cumulative energy (kWh) is added dynamically, including total. USB-A energy discovers `usb_a_energy` then `a_energy`; optional explicit `energyEntities` maps existing entities. Energy is NEVER accumulated locally. `exposeEnergy:false` disables newly added energy characteristics; already cached characteristics require a cache migration to remove.
-* Availability from HA reachability, `connected`, device `last_update`, and bounded REST receipt age. HTTP timeout, 2–60 second polling, bounded exponential retry, serialized writes, shutdown timer cancellation. No automatic replay of failed POSTs.
-* No protocol bit guesses. Properties 7/17/18/21 remain **unexposed** until independently verified semantics and authoritative entities exist. No invented PD/PPS switches, cable identity, temperature, negotiated protocol, or battery information.
+| Capability | What you get |
+| --- | --- |
+| **Individual port control** | C1, C2, C3 and USB-A exposed as four HomeKit outlets. On/off reflects output control, not whether a device is charging. |
+| **Charging modes** | AI Smart, Digital Ecosystem, Ultra-fast Single Charging and Balanced Output as mutually exclusive switches. Turn the desired mode on to select it. |
+| **USB-A low-current mode** | A separate switch on the controls accessory. |
+| **Live telemetry** | Read-only, Eve-compatible custom power, voltage and current characteristics per port; total output power on the low-current controller service. |
+| **Estimated energy** | Existing HA kWh entities exposed when available; no local accumulation or invented history. |
+| **Availability-aware behavior** | Missing/stale readings become No Response, not made-up zeroes. Writes are serialized and checked against fresh HA readback, without automatic replay. |
 
-## Measurement and Apple Home limitations
+Apple Home normally shows outlet and switch controls, **not custom W/A/V/kWh readings**. Eve, Controller or another compatible HomeKit client may display these characteristics; handset display and pairing have not been independently verified for this package. No Eve history or Apple Home Energy-tab support is claimed.
 
-The integration decodes charger `*_est_w`, `*_est_v`, `*_est_a` estimates. These are genuine reported estimates, **not calibrated billing measurements**. Existing HA RestoreSensor energy is an integration of those estimates and may have persistence/gap limitations; this plugin only proxies it. Total/port values depend on the HA BLE decoder and merged sample freshness. Device-level timestamps do not establish individual-property freshness.
+## Companion dashboard preview
 
-Apple's native Home app normally displays outlet/control switches, not these custom W/A/V/kWh values. Eve/Controller or another compatible HomeKit client may display custom characteristics; client display is not guaranteed. There is no Eve history, reset-energy control, tariff, or invented historical data. No handset pairing/display test has been performed.
+![Actual CUKTECH Studio Home Assistant dashboard: four ports and the charging-mode menu in dark theme](docs/images/ha-companion-dashboard.png)
 
-## Write safety and acknowledgement limits
+*Actual browser capture of the maintainer's optional **Home Assistant CUKTECH Studio dashboard**, December 5, 2026. This is **not a Homebridge or Apple Home screen**. The pictured frontend is separate and is not shipped in this plugin. The capture shows observed idle telemetry (0 W), not simulated charging. Private navigation/account details were cropped away; readings were not edited.*
 
-All writes run in one queue, call an explicit HA service, and wait for a newer device timestamp and matching readback. Pending and failed/unconfirmed controls return No Response, never optimistic success; a later successful explicit write can clear the guard. No blind retry. Unconfirmed guards last for the process lifetime (restart only resets the plugin guard, not the hardware). Do not repeatedly toggle a charger to clear an error.
+## Requirements
 
-The inspected HA integration optimistically changes `port_ctl` for up to a 15-second expected-mask window. Output confirmation therefore waits at least **16 seconds after the HA service response** (request latency does not count) and requires fresh matching HA readback. This can exceed HomeKit client write timeouts; a client may report a write error before a later authoritative update arrives. Scene/low-current writes do not need that delay. Confirmation is **HA readback, not independent electrical proof**: HA merges properties and can retain an optimistic port mask beyond that window if no new property notification arrives. A generic timestamp cannot prove a property-specific BLE acknowledgement. Do not describe this as verified physical actuation. No actual output/scene writes were performed for this package's validation. There is no factory reset, unpair, firmware operation, or automatic hardware write at startup.
+- **CUKTECH 10 Ultra / AD1204** and a working HA `cuktech_10u` integration with the matching entity contract. Start with the [companion integration](https://github.com/thanhduy1706/cuktech-10u-hass). Other charger models are not claimed compatible.
+- Home Assistant owns the BLE connection and device authentication. Homebridge only needs network access to HA.
+- **Node.js ≥22.12.0** and **Homebridge ≥1.8.0, <3**, as declared in the package. Offline validation uses Node 24, Homebridge **2.5.1**, and real HAP **2.3.1** classes; the full declared range has not been tested.
+- A Home Assistant long-lived access token, stored in a restricted file or securely injected environment variable.
+- A dedicated Homebridge **child bridge** is recommended, with a new identity and unused port allocated by Homebridge UI.
 
-Shutdown permanently closes the client: unsent queued/new writes fail without dispatch, confirmation stops, and in-flight HTTP requests are aborted. An already-dispatched POST remains ambiguous; abort is not reversal or electrical cancellation, and no replay occurs. Potentially dispatched controls retain their unconfirmed guard.
+## Installation
 
-This is a singular platform (one configured charger per child bridge). On restart, same-prefix cached accessories regain current fail-closed handlers. Changing `prefix` removes only obsolete accessories restored to this plugin/platform and registers the five current accessories; it changes HomeKit identity and may lose tile customizations/automations. Other plugins/platforms are not reconciled.
+### 1. Download the release package
 
-## Credentials and configuration
+Download **`homebridge-cuktech-ha-1.0.0.tgz`** from the [v1.0.0 release](https://github.com/thanhduy1706/homebridge-cuktech-10-ultra/releases/tag/v1.0.0).
 
-Use a normal HA long-lived access token created by the owner. Keep it in a file **readable only by the Homebridge process** (regular file, chmod 600 or 400), or inject an environment variable. Never paste it into logs, a URL, source, Git, npm, or `config.json`. `tokenFile` takes precedence; otherwise `tokenEnv` defaults to `CUKTECH_HA_TOKEN`. Files are read for each request, allowing rotation. The plugin logs only generic errors; redirects are refused. HTTPS is required for non-loopback unless explicitly overridden.
+The repository is named `homebridge-cuktech-10-ultra`; the existing **package identifier remains `homebridge-cuktech-ha`** and the platform remains **`CuktechHA`**. Keeping these identifiers preserves accessory/cache compatibility. Do not rename configuration blocks to match the repository.
 
-Example platform fragment (no bearer value and no pairing material):
+### 2. Install in the correct Homebridge environment
+
+Use the terminal belonging to your Homebridge installation (for containers, the Homebridge container terminal), not an unrelated host Node installation:
+
+```sh
+npm install --global --ignore-scripts /path/to/homebridge-cuktech-ha-1.0.0.tgz
+```
+
+Use the permissions/package location appropriate to your installation; see the [official Homebridge documentation](https://github.com/homebridge/homebridge/wiki). The release archive is a normal npm package; its installability is checked in an isolated prefix without starting Homebridge.
+
+**Registry status:** this package is not currently published to npm. The button above opens these manual instructions, not a nonexistent registry listing or one-click install. GitHub downloads work without npm account authentication.
+
+### 3. Configure and pair deliberately
+
+Add the platform below through Homebridge UI, enable its dedicated child bridge and schedule any required Homebridge restart. Initial plugin discovery may need a main-process restart; it is not guaranteed to be restart-free. Verify read-only telemetry first, then pair the new child bridge using Homebridge's own UI. Do not copy another bridge's pairing identity, `_bridge` block or port.
+
+Existing users: back up first, install the release package and keep the same package/platform name, entity prefix and child-bridge identity. See the [changelog](CHANGELOG.md). To roll back, reinstall the prior package and restore the matching backup if needed; never delete shared accessory caches as a shortcut.
+
+## Configuration
+
+Example **platform fragment** with placeholder paths and entity prefix, not a complete `config.json`:
 
 ```json
 {
@@ -56,15 +92,50 @@ Example platform fragment (no bearer value and no pairing material):
 }
 ```
 
-Use the UI's dedicated **child bridge** option for this platform and let it allocate a new private identity/unused port. Do not copy another bridge's `_bridge` block. Check local listeners and do not reuse another bridge’s port. Accessory UUIDs derive from HA prefix + service key. HAP's required SerialNumber is labeled `HA-<prefix>`: it is a transport entity identifier, **not a claimed physical serial**. Model/manufacturer are actual CUKTECH 10 Ultra; no firmware version is invented.
+Replace the prefix with the exact existing HA entity prefix, including its trailing underscore. Loopback refers to the **Homebridge process/container**, not necessarily your HA host. Use HTTPS for a remote HA endpoint.
 
-## Install and validate (not deployed by this staging work)
+| Option | Default | Purpose |
+| --- | --- | --- |
+| `url` | `http://127.0.0.1:8123` | Reachable HA base URL. Plain HTTP outside loopback is refused unless explicitly overridden. |
+| `prefix` | `cuktech_10_ultra_example_` | HA entity prefix. Changing it changes HomeKit identities and may lose tile customizations/automations. |
+| `tokenFile` | — | Regular bearer-token file, readable only by the Homebridge user (`chmod 600` or `400`). Takes precedence over `tokenEnv`. |
+| `tokenEnv` | `CUKTECH_HA_TOKEN` | Environment-variable name, **not the token itself**. |
+| `pollSeconds` | `5` | REST polling interval, 2–60 seconds. |
+| `staleSeconds` | `90` | Freshness threshold, 10–300 seconds. |
+| `timeoutSeconds` | `10` | HTTP timeout, 1–30 seconds. |
+| `inUseWatts` | `0.1` | Above this fresh per-port wattage, OutletInUse becomes true. This does not identify an attached device. |
+| `readbackSeconds` | `40` | Write-confirmation timeout, 17–60 seconds. |
+| `exposeEnergy` | `true` | Add discovered existing HA kWh values. Removing cached energy characteristics requires a deliberate cache migration. |
+| `energyEntities` | auto-discovery | Optional existing kWh entity mapping for `total`, `c1`, `c2`, `c3`, `usb_a`. |
+| `allowInsecureHttp` | `false` | Explicit plaintext exception outside loopback; not recommended. |
 
-This is an **experimental prerelease**, not a stable or production-validated release. Obtain the reviewed archive from the [v0.1.1 GitHub prerelease](https://github.com/thanhduy1706/homebridge-cuktech-ha/releases/tag/v0.1.1). This release is not published to npm; do not install an unreviewed package by name from a registry.
+The [configuration schema](config.schema.json) and [example fragment](examples/platform.json) are included in the repository. Keep bearer values out of `config.json`, Git, logs, URLs and issue reports. Files are read on each request to allow token rotation; redirects are refused.
 
-Use a dedicated child bridge with a fresh identity managed by Homebridge. Keep existing platforms, pairing caches, and credentials intact. Initial plugin discovery can require a main Homebridge restart: schedule maintenance rather than promising camera-safe restart-free installation. Verify read-only telemetry first; pair the new bridge and perform physical control tests only with owner permission and safe loads. Rollback removes only the new platform/package, never shared caches.
+## Readings and safe control
 
-## Development and validation
+- Charger power/current/voltage are **reported estimates**, not calibrated billing measurements. HA energy is an integration of those estimates, with persistence and sampling-gap limitations. The plugin only proxies it.
+- Controls wait for newer matching HA readback. The output guard waits at least **16 seconds after the service response**, which may exceed a HomeKit client's timeout. This is not independent electrical proof or a property-specific BLE acknowledgement.
+- Pending or failed/unconfirmed controls return No Response. Do not repeatedly toggle the charger to clear an error. A restart resets plugin guards, not hardware state.
+- Startup does not issue automatic hardware writes. Shutdown rejects unsent/new writes and aborts transport; an already-sent command remains ambiguous and is never automatically replayed.
+- No PD/PPS selectors, cable identity, temperature, negotiated protocol, battery information, firmware operations or factory reset are invented.
+
+See [behavior and safety details](docs/BEHAVIOR.md) for acknowledgement limits, entity semantics, cache reconciliation and measurement caveats.
+
+## Troubleshooting
+
+| Symptom | Check |
+| --- | --- |
+| Plugin missing after install | Confirm the archive was installed in Homebridge's own Node environment; schedule a discovery restart. |
+| All accessories show No Response | Check HA reachability from that environment, token-file ownership/mode, entity prefix, BLE connectivity and fresh device timestamps. |
+| HTTP endpoint rejected | Use HTTPS outside loopback. Do not put credentials in the URL or bypass TLS verification. |
+| Controls time out | Wait for fresh matching HA readback. Output confirmation can exceed client timeouts; do not repeatedly resend commands. |
+| Energy is missing | Confirm existing HA entities report kWh and use `energyEntities` if necessary. No local history is generated. |
+| Watts are absent in Apple Home | Expected for custom characteristics. Try a compatible client; rendering is not guaranteed. |
+| Old accessories after a prefix change | Prefix changes intentionally replace only this singular platform's owned accessories. Restore your original prefix/backup if the change was unintended. |
+
+[Open an issue](https://github.com/thanhduy1706/homebridge-cuktech-10-ultra/issues/new) with plugin, Node, Homebridge and HA versions, steps, and redacted logs. Never attach credentials, pairing codes, device identifiers or full configuration exports.
+
+## Development and verification
 
 ```sh
 npm ci --ignore-scripts --no-audit --no-fund
@@ -72,10 +143,14 @@ npm test
 npm pack --ignore-scripts
 ```
 
-Tests use simulated HA requests and real Homebridge 2.5.1/HAP classes, without advertising mDNS, binding HAP ports, pairing, BLE access, or hardware output changes. The engines range is a compatibility declaration, not evidence of testing every version. The offline suite contains 34 tests, including failed-write non-replay and blank/non-string telemetry rejection, a real elapsed-time output guard test and real HAP serialization. The GitHub Actions workflow runs this suite on Node 24; inspect the [Actions results](https://github.com/thanhduy1706/homebridge-cuktech-ha/actions) for the exact revision you use.
+The **34-test offline suite** uses simulated HA requests and real Homebridge/HAP classes, including serialization, shutdown, failed-write non-replay and freshness validation. It does not advertise mDNS, bind HAP ports, pair a handset, access BLE or change hardware outputs. Source and extracted release-package tests are checked separately. Consult [Actions](https://github.com/thanhduy1706/homebridge-cuktech-10-ultra/actions) for the exact revision.
 
-Optional `npm run smoke` is authenticated GET-only. Set `CUKTECH_HA_URL`, `CUKTECH_HA_PREFIX`, and a restricted `CUKTECH_HA_TOKEN_FILE` or securely injected `CUKTECH_HA_TOKEN`. It may print entity identifiers, so keep its output private. Never paste live credentials into examples or issue reports.
+Optional `npm run smoke` is authenticated GET-only. Set `CUKTECH_HA_URL`, `CUKTECH_HA_PREFIX` and a restricted `CUKTECH_HA_TOKEN_FILE` or securely injected `CUKTECH_HA_TOKEN`. Its output may include entity identifiers: keep it private.
 
-## Attribution and license
+## License and notice
 
-Plugin code uses the existing MIT license in LICENSE. This is an independent HA REST/Homebridge adapter; it neither bundles the upstream BLE integration nor claims ownership of it. The required HA entity contract comes from the experimental [archiveduser/cuktech-10u-hass](https://github.com/archiveduser/cuktech-10u-hass) integration (baseline dc1e07219bef03bd8c128dfc0b6de903b190c5d9). That upstream currently supplies no LICENSE; its redistribution clearance must be resolved separately. No affiliation with CUKTECH, Xiaomi, Apple, or Homebridge is implied.
+Independent, unofficial community software; not affiliated with, endorsed, sponsored or supported by CUKTECH, Xiaomi, Apple or Homebridge. Stable release status does **not** mean vendor approval, Homebridge verification or physical-control certification.
+
+Plugin code is [MIT licensed](LICENSE). This REST adapter does **not bundle** the separate BLE integration. Its original entity contract was inspected against [archiveduser/cuktech-10u-hass](https://github.com/archiveduser/cuktech-10u-hass), revision `dc1e07219bef03bd8c128dfc0b6de903b190c5d9`; upstream licensing remains unspecified and is not replaced by this plugin's MIT license. Product names and pictured marks describe compatibility and remain their owners' property.
+
+Provided **AS IS**, without warranty. Use at your own risk; to the extent permitted by law, contributors disclaim liability for damage, data loss, device malfunction or charging interruptions. Do not rely on this software as a safety mechanism or bypass hardware protections. Rights and liabilities that cannot legally be excluded are unaffected.
