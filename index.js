@@ -76,6 +76,9 @@ module.exports = (api) => {
       api.on("shutdown", () => this.client.stop());
     }
     configureAccessory(a) {
+      // Homebridge routes restored cache to this singular platform. Never adopt
+      // accessories explicitly associated with a different plugin/platform.
+      if (a._associatedPlugin !== PLUGIN || a._associatedPlatform !== PLATFORM) return;
       this.cached.set(a.UUID, a);
     }
     bind(service, type, get, set) {
@@ -135,6 +138,7 @@ module.exports = (api) => {
       const uuid = this.api.hap.uuid.generate(
         PLUGIN + ":" + this.model.prefix + key,
       );
+      this.expected.add(uuid);
       const a =
         this.cached.get(uuid) || new this.api.platformAccessory(name, uuid);
       if (!this.cached.has(uuid)) {
@@ -149,6 +153,7 @@ module.exports = (api) => {
       return a;
     }
     async discover(poll = true) {
+      this.expected = new Set();
       const { Service: S, Characteristic: C } = this.api.hap;
       for (const port of ["c1", "c2", "c3", "usb_a"]) {
         const a = this.accessory(
@@ -198,6 +203,11 @@ module.exports = (api) => {
           () => this.model.scene() === option,
           (v) => this.client.scene(option, v),
         );
+      }
+      const obsolete = [...this.cached.values()].filter(a => !this.expected.has(a.UUID));
+      if (obsolete.length) {
+        this.api.unregisterPlatformAccessories(PLUGIN, PLATFORM, obsolete);
+        for (const a of obsolete) this.cached.delete(a.UUID);
       }
       if (poll) this.client.start(() => this.update());
     }

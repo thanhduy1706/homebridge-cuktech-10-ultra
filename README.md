@@ -1,4 +1,4 @@
-# homebridge-cuktech-ha — experimental v0.1.0
+# homebridge-cuktech-ha — experimental v0.1.1
 
 Dynamic Homebridge platform for **CUKTECH 10 Ultra**, using the already running Home Assistant `cuktech_10u` integration. It opens **no Bluetooth connection**. Tested with Node 24.22.3, Homebridge **2.5.1**, and its real `@homebridge/hap-nodejs` **2.3.1** classes.
 
@@ -31,6 +31,10 @@ All writes run in one queue, call an explicit HA service, and wait for a newer d
 
 The inspected HA integration optimistically changes `port_ctl` for up to a 15-second expected-mask window. Output confirmation therefore waits at least **16 seconds after the HA service response** (request latency does not count) and requires fresh matching HA readback. This can exceed HomeKit client write timeouts; a client may report a write error before a later authoritative update arrives. Scene/low-current writes do not need that delay. Confirmation is **HA readback, not independent electrical proof**: HA merges properties and can retain an optimistic port mask beyond that window if no new property notification arrives. A generic timestamp cannot prove a property-specific BLE acknowledgement. Do not describe this as verified physical actuation. No actual output/scene writes were performed for this package's validation. There is no factory reset, unpair, firmware operation, or automatic hardware write at startup.
 
+Shutdown permanently closes the client: unsent queued/new writes fail without dispatch, confirmation stops, and in-flight HTTP requests are aborted. An already-dispatched POST remains ambiguous; abort is not reversal or electrical cancellation, and no replay occurs. Potentially dispatched controls retain their unconfirmed guard.
+
+This is a singular platform (one configured charger per child bridge). On restart, same-prefix cached accessories regain current fail-closed handlers. Changing `prefix` removes only obsolete accessories restored to this plugin/platform and registers the five current accessories; it changes HomeKit identity and may lose tile customizations/automations. Other plugins/platforms are not reconciled.
+
 ## Credentials and configuration
 
 Use a normal HA long-lived access token created by the owner. Keep it in a file **readable only by the Homebridge process** (regular file, chmod 600 or 400), or inject an environment variable. Never paste it into logs, a URL, source, Git, npm, or `config.json`. `tokenFile` takes precedence; otherwise `tokenEnv` defaults to `CUKTECH_HA_TOKEN`. Files are read for each request, allowing rotation. The plugin logs only generic errors; redirects are refused. HTTPS is required for non-loopback unless explicitly overridden.
@@ -56,7 +60,7 @@ Use the UI's dedicated **child bridge** option for this platform and let it allo
 
 ## Install and validate (not deployed by this staging work)
 
-This is an **experimental prerelease**, not a stable or production-validated release. Obtain the reviewed archive from the [v0.1.0 GitHub prerelease](https://github.com/thanhduy1706/homebridge-cuktech-ha/releases/tag/v0.1.0). This release is not published to npm; do not install an unreviewed package by name from a registry.
+This is an **experimental prerelease**, not a stable or production-validated release. Obtain the reviewed archive from the [v0.1.1 GitHub prerelease](https://github.com/thanhduy1706/homebridge-cuktech-ha/releases/tag/v0.1.1). This release is not published to npm; do not install an unreviewed package by name from a registry.
 
 Use a dedicated child bridge with a fresh identity managed by Homebridge. Keep existing platforms, pairing caches, and credentials intact. Initial plugin discovery can require a main Homebridge restart: schedule maintenance rather than promising camera-safe restart-free installation. Verify read-only telemetry first; pair the new bridge and perform physical control tests only with owner permission and safe loads. Rollback removes only the new platform/package, never shared caches.
 
@@ -68,7 +72,7 @@ npm test
 npm pack --ignore-scripts
 ```
 
-Tests use simulated HA requests and real Homebridge 2.5.1/HAP classes, without advertising mDNS, binding HAP ports, pairing, BLE access, or hardware output changes. The engines range is a compatibility declaration, not evidence of testing every version. The offline suite contains 27 tests, including failed-write non-replay and blank/non-string telemetry rejection, a real elapsed-time output guard test and real HAP serialization. The GitHub Actions workflow runs this suite on Node 24; inspect the [Actions results](https://github.com/thanhduy1706/homebridge-cuktech-ha/actions) for the exact revision you use.
+Tests use simulated HA requests and real Homebridge 2.5.1/HAP classes, without advertising mDNS, binding HAP ports, pairing, BLE access, or hardware output changes. The engines range is a compatibility declaration, not evidence of testing every version. The offline suite contains 34 tests, including failed-write non-replay and blank/non-string telemetry rejection, a real elapsed-time output guard test and real HAP serialization. The GitHub Actions workflow runs this suite on Node 24; inspect the [Actions results](https://github.com/thanhduy1706/homebridge-cuktech-ha/actions) for the exact revision you use.
 
 Optional `npm run smoke` is authenticated GET-only. Set `CUKTECH_HA_URL`, `CUKTECH_HA_PREFIX`, and a restricted `CUKTECH_HA_TOKEN_FILE` or securely injected `CUKTECH_HA_TOKEN`. It may print entity identifiers, so keep its output private. Never paste live credentials into examples or issue reports.
 

@@ -15,6 +15,7 @@
       },
       "prefix": {
         "title": "HA entity prefix",
+        "description": "Changing prefix replaces this singular platform's old cached accessories; HomeKit identity and automations may change.",
         "type": "string",
         "default": "cuktech_10_ultra_example_",
         "pattern": "^[a-z0-9_]+_$"
