@@ -1,6 +1,6 @@
 {
   "name": "homebridge-cuktech-ha",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "CUKTECH 10 Ultra via existing Home Assistant BLE integration",
   "main": "index.js",
   "license": "MIT",

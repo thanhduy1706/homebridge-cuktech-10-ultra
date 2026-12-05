@@ -181,8 +181,17 @@ module.exports = (api) => {
           );
       }
       const a = this.accessory("controls", "CUKTECH Controls");
-      const service = (name, id) =>
-        a.getServiceById(S.Switch, id) || a.addService(S.Switch, name, id);
+      const service = (name, id) => {
+        const s = a.getServiceById(S.Switch, id) || a.addService(S.Switch, name, id);
+        // Switch does not declare ConfiguredName in HAP; Apple Home uses it
+        // for individual controls inside a multi-service accessory.
+        if (!s.testCharacteristic(C.ConfiguredName))
+          s.addOptionalCharacteristic(C.ConfiguredName);
+        s.displayName = name;
+        s.setCharacteristic(C.Name, name);
+        s.setCharacteristic(C.ConfiguredName, name);
+        return s;
+      };
       const low = service("USB-A Low Current", "low-current");
       this.bind(
         low,

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.1
+
+- Set explicit HomeKit Name and ConfiguredName for all five Controls switches: USB-A Low Current, AI Smart, Digital Ecosystem, Ultra-fast Single Charging, and Balanced Output.
+- Migrate cached services in place, preserving accessory UUIDs, service subtypes, existing identifiers and pairing.
+- Add real-HAP regression tests for fresh services and serialized legacy-cache migration.
+- Include repository branding assets; Homebridge UI plugin-card icon registration remains separate.
+
 ## 1.0.0
 
 - First stable GitHub release of the Home Assistant REST adapter; existing package `homebridge-cuktech-ha` and platform `CuktechHA` remain unchanged for cache/configuration compatibility.
