@@ -1,0 +1,85 @@
+{
+  "pluginAlias": "CuktechHA",
+  "pluginType": "platform",
+  "singular": true,
+  "headerDisplay": "Uses the existing Home Assistant BLE integration. Do not put bearer tokens in this configuration. Deploy in a dedicated child bridge, not the camera bridge.",
+  "schema": {
+    "type": "object",
+    "required": ["url"],
+    "properties": {
+      "name": { "type": "string", "default": "CUKTECH HA" },
+      "url": {
+        "title": "Home Assistant URL",
+        "type": "string",
+        "default": "http://127.0.0.1:8123"
+      },
+      "prefix": {
+        "title": "HA entity prefix",
+        "type": "string",
+        "default": "cuktech_10_ultra_example_",
+        "pattern": "^[a-z0-9_]+_$"
+      },
+      "tokenFile": {
+        "title": "Restricted bearer file (container path, chmod 600)",
+        "type": "string"
+      },
+      "tokenEnv": {
+        "title": "Bearer environment variable name",
+        "type": "string",
+        "default": "CUKTECH_HA_TOKEN"
+      },
+      "pollSeconds": {
+        "type": "number",
+        "minimum": 2,
+        "maximum": 60,
+        "default": 5
+      },
+      "staleSeconds": {
+        "type": "number",
+        "minimum": 10,
+        "maximum": 300,
+        "default": 90
+      },
+      "inUseWatts": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 10,
+        "default": 0.1
+      },
+      "timeoutSeconds": {
+        "type": "number",
+        "minimum": 1,
+        "maximum": 30,
+        "default": 10
+      },
+      "readbackSeconds": {
+        "type": "number",
+        "minimum": 17,
+        "maximum": 60,
+        "default": 40
+      },
+      "exposeEnergy": {
+        "title": "Expose existing HA estimated kWh when discovered",
+        "type": "boolean",
+        "default": true
+      },
+      "energyEntities": {
+        "title": "Optional explicit existing HA kWh entity mapping",
+        "type": "object",
+        "properties": {
+          "total": { "type": "string" },
+          "c1": { "type": "string" },
+          "c2": { "type": "string" },
+          "c3": { "type": "string" },
+          "usb_a": { "type": "string" }
+        },
+        "additionalProperties": false
+      },
+      "allowInsecureHttp": {
+        "title": "Allow plaintext HA outside loopback (not recommended)",
+        "type": "boolean",
+        "default": false
+      }
+    }
+  }
+}

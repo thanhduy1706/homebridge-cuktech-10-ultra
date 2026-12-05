@@ -1,0 +1,10 @@
+{
+  "platform": "CuktechHA",
+  "name": "CUKTECH HA",
+  "url": "http://127.0.0.1:8123",
+  "prefix": "cuktech_10_ultra_example_",
+  "tokenFile": "/homebridge/secrets/cuktech-ha-token",
+  "readbackSeconds": 40,
+  "pollSeconds": 5,
+  "exposeEnergy": true
+}
