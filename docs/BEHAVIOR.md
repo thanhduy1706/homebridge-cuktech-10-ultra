@@ -49,4 +49,3 @@ Example platform fragment (no bearer value and no pairing material):
 ```
 
 Use the UI's dedicated **child bridge** option for this platform and let it allocate a new private identity/unused port. Do not copy another bridge's `_bridge` block. Check local listeners and do not reuse another bridge’s port. Accessory UUIDs derive from HA prefix + service key. HAP's required SerialNumber is labeled `HA-<prefix>`: it is a transport entity identifier, **not a claimed physical serial**. Model/manufacturer are actual CUKTECH 10 Ultra; no firmware version is invented.
-
