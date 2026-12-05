@@ -3,6 +3,10 @@
 </p>
 <h1 align="center">CUKTECH 10 Ultra<br>for Homebridge</h1>
 <p align="center">HomeKit outlets and charging controls, backed by Home Assistant.</p>
+<p align="center">
+  <a href="#installation"><img src="https://img.shields.io/badge/Install_for_Homebridge-491F59?style=for-the-badge&amp;logo=homebridge&amp;logoColor=white" alt="Install for Homebridge — installation instructions" height="32"></a>
+</p>
+<p align="center"><small>Opens the installation instructions, not a one-click installer. In Homebridge UI → Plugins, search for <code>homebridge-cuktech-ha</code> and install it.</small></p>
 <p align="center"><a href="#installation">Install</a> · <a href="#configuration">Configure</a> · <a href="#what-appears-in-homekit">HomeKit controls</a> · <a href="#troubleshooting">Troubleshooting</a></p>
 
 ---
