@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/branding/cuktech-icon.png" alt="CUKTECH" width="100" height="100">
+
 # CUKTECH 10 Ultra for Homebridge
 
 **Four ports. Familiar HomeKit controls. Your existing Home Assistant connection.**
